@@ -736,6 +736,12 @@ func (s *recordingSpan) AddLink(link trace.Link) {
 		link.Attributes,
 		s.tracer.provider.spanLimits.AttributeValueDepthLimit,
 	)
+	// The caller owns link.Attributes and is free to reuse or modify it after
+	// this call. KeyValuesDedupLimitDepth returns its input slice unchanged when
+	// there is nothing to normalize, so copy before recording.
+	if len(attrs) > 0 {
+		attrs = append([]attribute.KeyValue(nil), attrs...)
+	}
 	l := Link{SpanContext: link.SpanContext, Attributes: attrs}
 
 	// Discard attributes over limit.

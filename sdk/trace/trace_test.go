@@ -3401,3 +3401,34 @@ func TestSpanAddLinkCopiesAttributes(t *testing.T) {
 		t.Errorf("recorded link attribute = %q, want %q", got, "before")
 	}
 }
+
+func TestInvalidAttributesDroppedFromEventsAndLinks(t *testing.T) {
+	tp := NewTracerProvider()
+	tr := tp.Tracer("test")
+
+	_, span := tr.Start(context.Background(), "test")
+	invalid := attribute.KeyValue{Key: "", Value: attribute.StringValue("dropped")}
+	valid := attribute.KeyValue{Key: "key", Value: attribute.StringValue("kept")}
+
+	span.AddEvent("event", trace.WithAttributes(invalid, valid))
+	span.AddLink(trace.Link{
+		SpanContext: sc,
+		Attributes:  []attribute.KeyValue{invalid, valid},
+	})
+	span.End()
+
+	snap := span.(*recordingSpan).snapshot()
+
+	if got := snap.Events()[0].DroppedAttributeCount; got != 1 {
+		t.Errorf("event dropped attributes = %d, want 1", got)
+	}
+	if got := len(snap.Events()[0].Attributes); got != 1 {
+		t.Errorf("event attributes = %d, want 1", got)
+	}
+	if got := snap.Links()[0].DroppedAttributeCount; got != 1 {
+		t.Errorf("link dropped attributes = %d, want 1", got)
+	}
+	if got := len(snap.Links()[0].Attributes); got != 1 {
+		t.Errorf("link attributes = %d, want 1", got)
+	}
+}
